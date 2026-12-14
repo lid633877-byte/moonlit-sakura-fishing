@@ -11,29 +11,42 @@ Open `game/index.html` in Chrome. Add `?demo` for attract mode, where the
 harbor girl fishes on her own.
 
 ## How to play
-- Aim with the mouse; **hold and release SPACE / mouse** to cast (power meter).
+- Aim with the mouse across three labelled depth zones — **Shallows 6m**,
+  **Deep Water 18m**, **The Abyss 34m**; deeper water holds rarer fish.
+  **Hold and release SPACE / mouse** to cast (power meter).
 - Press again the instant the **❗** bite appears — within a blink for a
   **PERFECT hook**: combo counter, banner, burst of petals and a coin bonus
   that grows with your streak (a lost fish breaks the combo).
-- During the fight, hold to reel and ease off to keep line tension out of the red.
-- Every catch is counted in the log with species, weight and coin value.
-- Sell the day's catch in the harbor shop; buy rod / lure / silk-line upgrades.
+- During the fight, hold to reel and ease off to keep line tension out of
+  the red; the big tension bar tells you the percentage and what to do.
+- Every catch is counted in the bottom log bar with species, weight and
+  coin value; the day's worth is always on screen.
+- Sell the day's catch; buy rod / lure / silk-line upgrades in the shop bar.
 - Fulfil the Harbor Wish, spend your energy, then end the day and sleep.
 
 12 original species from Moon Minnow to the legendary Dragon of the Deep,
-a 12-cell catch-dex grid and achievement badges in the sidebar, rotating
-night weather (sakura breeze = faster bites, star shower = rarer fish and
-shooting stars, clear moon), a depth/zone readout under the bobber,
-rare-catch celebration particles, a landed-fish arc into the bucket,
-synthesized sound effects (WebAudio, no audio files), falling sakura petals,
-fireflies, a cat companion and day settlement — all drawn and coded from
-scratch in one HTML file. The whole sidebar (catch, dex, badges, log, shop,
-wish, how-to-play) fits one 1600×900 screen with nothing cut off.
+a 12-cell catch dex with achievement badges (📖 Dex button / D key),
+rotating night weather (sakura breeze = faster bites, star shower = rarer
+fish and shooting stars, clear moon), spot and weather cards that name
+where you are fishing and what the night does, rare-catch celebration
+particles, synthesized sound effects (WebAudio, no audio files), falling
+sakura petals, fireflies, a cat companion and day settlement — all drawn
+and coded from scratch. The water owns the frame: big fish, big numbers,
+no sidebar.
 
-Keyboard: SPACE cast/hook/reel · M mute · R end day.
+Keyboard: SPACE cast/hook/reel · D dex · M mute · R end day.
 
 ## Layout
-- `game/index.html` — the whole game (canvas + DOM UI)
+- `game/index.html` — page shell and big-number HUD styling
+- `game/src/main.js` — fishing session state machine and input
+- `game/src/harbor-scene.js` — all canvas drawing (sky, water, pier, fisher, fish)
+- `game/src/fishing-hud.js` — spot/weather cards, bottom log-and-shop bar, tension bar
+- `game/src/species-data.js` — the twelve species and rarity tiers
+- `game/src/fishing-spot.js` — depth zones and cast landing
+- `game/src/time-weather.js` — rotating night weather and bite timing
+- `game/src/equipment-loadout.js` — rod / lure / silk-line shop gear
+- `game/src/tension-controller.js` — line tension and reel judgement
+- `game/src/catch-progression.js` — catch value, species luck, harbor wish, badges
 - `main.ts` — Node 22 entry program: copies `game/` + `screenshots/` to `/output` (or `MAKEFUN_OUTPUT_DIR`) and writes `dossier.json` via the vendored kit library
 - `vendor/makefun-game.ts` — official make.fun kit library, copied unchanged
 - `screenshots/` — 4 real renders of the game, 1280×720 JPEG (first by name is the cover)
@@ -42,7 +55,7 @@ Keyboard: SPACE cast/hook/reel · M mute · R end day.
 
 ```sh
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts   # writes out/dossier.json
-# then open game/index.html in Chrome to play (add ?demo for attract mode)
+# then serve game/ with any static server and open it in Chrome (add ?demo for attract mode)
 ```
 
 MIT licensed. Built for the make.fun "best fishing game" bounty (2026-12-13).
