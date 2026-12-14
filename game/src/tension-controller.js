@@ -4,10 +4,13 @@
 
 export const TENSION_ZONE = { low: 0.35, high: 0.88 };
 
-export function updateTension(tension, holding, timeSeconds, dt) {
+export function updateTension(tension, holding, timeSeconds, dt, surgePullPerSecond = 0) {
   const pull = holding ? 0.55 : -0.42;
   const struggle = Math.sin(timeSeconds * 2.4) * 0.11;
-  return Math.max(0, Math.min(1.05, tension + (pull + struggle) * dt));
+  // Reeling against a surge loads the line with the fish's whole weight;
+  // easing off lets the same surge pull tension out of the line instead.
+  const surge = holding ? surgePullPerSecond : -surgePullPerSecond * 0.55;
+  return Math.max(0, Math.min(1.05, tension + (pull + struggle + surge) * dt));
 }
 
 export function judgeLineState(tension, safeZoneTop) {

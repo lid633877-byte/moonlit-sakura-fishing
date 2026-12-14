@@ -12,7 +12,99 @@ function roundRectPath(x, a, b, w, h, r) {
   x.roundRect(a, b, w, h, r);
 }
 
-export function drawFishShape(x, fx, fy, scale, species, flip, wiggle) {
+// Each species wears its own pattern, so a catch reads at thumbnail size:
+// koi spots, eel ribbon, ray wings, jelly bell, dragon horns.
+function drawSpeciesPattern(x, species, wiggle) {
+  const p = species.pattern;
+  x.save();
+  if (p === "koi-spots" || p === "trout-speckles") {
+    x.fillStyle = p === "koi-spots" ? "#e63950cc" : "#7b3f8ccc";
+    for (const s of [[-34, -8, 13], [-6, 9, 16], [22, -13, 11], [38, 8, 8], [-48, 10, 8]]) {
+      x.beginPath(); x.ellipse(s[0], s[1], s[2], s[2] * 0.66, 0.4, 0, 7); x.fill();
+    }
+  } else if (p === "lantern-stripes" || p === "aurora-bands") {
+    const cols = p === "lantern-stripes" ? ["#c96a2b", "#ffe9c9"] : ["#8e7bff", "#57e6c9", "#ff7eb6"];
+    cols.forEach((c, i) => {
+      x.strokeStyle = c; x.lineWidth = 9; x.globalAlpha = 0.75;
+      x.beginPath();
+      x.moveTo(-38 + i * 26, -24);
+      x.quadraticCurveTo(-26 + i * 26, 0, -38 + i * 26, 24);
+      x.stroke();
+    });
+    x.globalAlpha = 1;
+  } else if (p === "carp-scales") {
+    x.strokeStyle = "#c98a00"; x.lineWidth = 2.6;
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) {
+      x.beginPath(); x.arc(-40 + i * 20 + (r % 2) * 9, -15 + r * 15, 11, 0.15, Math.PI - 0.15); x.stroke();
+    }
+    x.strokeStyle = "#fff3b0"; x.lineWidth = 3; // barbels — a carp, not a gold blob
+    for (const s of [-1, 1]) {
+      x.beginPath(); x.moveTo(62, 8 * s); x.quadraticCurveTo(78, 16 * s, 84, 26 * s); x.stroke();
+    }
+  } else if (p === "catfish-whiskers") {
+    x.strokeStyle = "#eafff3"; x.lineWidth = 3.4; x.lineCap = "round";
+    for (const s of [-1, 1]) for (const o of [0, 9]) {
+      x.beginPath(); x.moveTo(58, (4 + o) * s);
+      x.quadraticCurveTo(84, (14 + o) * s, 96, (4 + o * 2) * s); x.stroke();
+    }
+  } else if (p === "eel-ribbon") {
+    x.strokeStyle = "#aeb8ff"; x.lineWidth = 6; x.globalAlpha = 0.85;
+    x.beginPath(); x.moveTo(-56, 6);
+    x.quadraticCurveTo(-20, -16, 16, 8); x.quadraticCurveTo(42, 22, 62, 2); x.stroke();
+    x.globalAlpha = 1;
+  } else if (p === "glow-belly") {
+    const g = x.createRadialGradient(0, 14, 2, 0, 14, 52);
+    g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#ffffff00");
+    x.fillStyle = g; x.beginPath(); x.ellipse(0, 12, 54, 22, 0, 0, 7); x.fill();
+  } else if (p === "snapper-fins") {
+    x.fillStyle = "#ffd6da";
+    x.beginPath(); x.moveTo(-16, -24); x.lineTo(6, -56); x.lineTo(30, -22); x.closePath(); x.fill();
+    x.beginPath(); x.moveTo(-4, 22); x.lineTo(16, 48); x.lineTo(34, 18); x.closePath(); x.fill();
+  } else if (p === "ray-wings") {
+    x.fillStyle = species.col; x.globalAlpha = 0.92;
+    x.beginPath(); x.moveTo(-30, -6); x.quadraticCurveTo(6, -64, 52, -14);
+    x.quadraticCurveTo(10, -26, -30, -6); x.fill();
+    x.beginPath(); x.moveTo(-30, 8); x.quadraticCurveTo(8, 62, 52, 14);
+    x.quadraticCurveTo(10, 26, -30, 8); x.fill();
+    x.globalAlpha = 1; x.fillStyle = "#ffffff";
+    for (const s of [[-6, -26], [18, -16], [2, 24], [28, 14], [-24, 0]]) {
+      x.beginPath(); x.arc(s[0], s[1], 3.4, 0, 7); x.fill();
+    }
+    x.strokeStyle = species.col2; x.lineWidth = 4; // whip tail
+    x.beginPath(); x.moveTo(-56, 0); x.quadraticCurveTo(-96, 16, -118, 4 + Math.sin(wiggle * 2) * 8); x.stroke();
+  } else if (p === "jelly-bell") {
+    x.fillStyle = "#ffffff88";
+    x.beginPath(); x.ellipse(8, -12, 46, 30, 0, Math.PI, 0); x.fill();
+    x.strokeStyle = "#f3c6ff"; x.lineWidth = 5; x.lineCap = "round";
+    for (let i = 0; i < 5; i++) {
+      x.beginPath(); x.moveTo(-28 + i * 17, 12);
+      x.quadraticCurveTo(-34 + i * 17 + Math.sin(wiggle * 2 + i) * 7, 36, -26 + i * 17, 56); x.stroke();
+    }
+    x.fillStyle = "#ff7eb6";
+    x.beginPath(); x.ellipse(8, -18, 17, 11, 0, 0, 7); x.fill();
+  } else if (p === "dragon-horns") {
+    x.strokeStyle = "#ffd166"; x.lineWidth = 6; x.lineCap = "round";
+    for (const s of [-1, 1]) { // swept horns + whiskers
+      x.beginPath(); x.moveTo(38, -20 * s); x.quadraticCurveTo(18, -46 * s, -8, -52 * s); x.stroke();
+      x.lineWidth = 3.4;
+      x.beginPath(); x.moveTo(62, 6 * s); x.quadraticCurveTo(88, 10 * s, 98, 24 * s); x.stroke();
+      x.lineWidth = 6;
+    }
+    x.fillStyle = "#ffd166"; // spine fins down the back
+    for (let i = 0; i < 5; i++) {
+      const bx = 26 - i * 20;
+      x.beginPath(); x.moveTo(bx, -24); x.lineTo(bx - 8, -48 + i * 3); x.lineTo(bx - 17, -22);
+      x.closePath(); x.fill();
+    }
+    x.fillStyle = "#ffffff";
+    for (const s of [[-28, -6], [0, 10], [24, -14]]) {
+      x.beginPath(); x.arc(s[0], s[1], 4, 0, 7); x.fill();
+    }
+  }
+  x.restore();
+}
+
+export function drawFishShape(x, fx, fy, scale, species, flip, wiggle, surgePhase) {
   x.save();
   x.translate(fx, fy);
   x.scale((flip ? -1 : 1) * scale, scale);
@@ -28,6 +120,21 @@ export function drawFishShape(x, fx, fy, scale, species, flip, wiggle) {
   x.quadraticCurveTo(68, 0, 34, 23);
   x.quadraticCurveTo(-20, 36, -58, 0);
   x.fill();
+  drawSpeciesPattern(x, species, wiggle);
+  // surge telegraph: the fish flashes white-gold while it gathers, and
+  // burns red-gold through the surge itself — read the flash, ease off
+  if (surgePhase === "warn" || surgePhase === "surge") {
+    x.strokeStyle = surgePhase === "surge" ? "#ff1744" : "#ffd166";
+    x.lineWidth = surgePhase === "surge" ? 7 : 5;
+    x.globalAlpha = 0.65 + Math.sin(wiggle * 6) * 0.35;
+    x.beginPath();
+    x.moveTo(-58, 0);
+    x.quadraticCurveTo(-20, -40, 34, -27);
+    x.quadraticCurveTo(72, 0, 34, 27);
+    x.quadraticCurveTo(-20, 40, -58, 0);
+    x.stroke();
+    x.globalAlpha = 1;
+  }
   // tail fin, wagging (body colour, so it never reads as a white flag)
   x.fillStyle = species.col;
   x.beginPath();
@@ -365,8 +472,9 @@ function drawLineBobberAndFish(x, state, t, rodTip) {
   x.beginPath(); x.arc(b.x, by, 13, 0, Math.PI); x.fill();
   x.strokeStyle = "#7b1e4d"; x.lineWidth = 2;
   x.beginPath(); x.arc(b.x, by, 13, 0, 7); x.stroke();
-  // depth tag under the bobber
+  // depth tag under the bobber (hidden in the bite, the ring owns that space)
   const spot = spotForX(b.x);
+  if (state.state !== "bite") {
   x.fillStyle = "#160d30c9";
   roundRectPath(x, b.x - 92, by + 30, 184, 34, 17); x.fill();
   x.fillStyle = "#bfe3ff";
@@ -374,6 +482,26 @@ function drawLineBobberAndFish(x, state, t, rodTip) {
   x.textAlign = "center";
   x.fillText("🌊 " + depthAtX(b.x) + "m · " + spot.label, b.x, by + 53);
   x.textAlign = "left";
+  }
+  // the approach: a shadow rises under the bobber while you wait, so the
+  // bite is read off the water, not just reacted to
+  if (state.state === "waiting" || state.state === "bite") {
+    const rise = state.state === "bite" ? 1 : Math.min(1, state.t / Math.max(0.1, state.waitFor));
+    x.save();
+    x.globalAlpha = 0.22 + rise * 0.3;
+    drawFishShape(x, b.x - 150 + rise * 128, by + 78 - rise * 34, 0.9 + rise * 0.3,
+      SPECIES[(state.day * 3 + state.catches.length) % 12], false, t * 7);
+    x.restore();
+    // shrinking bite ring: the perfect-hook window, drawn on the water
+    if (state.state === "bite") {
+      const left = Math.max(0, 1 - state.t / 1.15);
+      x.strokeStyle = state.t < 0.38 ? "#ffd166" : "#ffffff";
+      x.lineWidth = 5;
+      x.beginPath();
+      x.arc(b.x, by, 24 + left * 46, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2);
+      x.stroke();
+    }
+  }
   // the bite: one huge exclamation the whole harbor can read
   if (state.state === "bite") {
     x.save();
@@ -390,21 +518,23 @@ function drawLineBobberAndFish(x, state, t, rodTip) {
   // the fish on the line — biggest living thing in the frame
   if (state.fish) {
     const f = state.fish;
-    drawFishShape(x, f.x, f.y, 1.95, f.sp, f.x > 700, t * 9);
+    // weight you can see: a 9kg legend fills the frame, a minnow does not
+    const fishScale = Math.min(2.75, 1.55 + f.kg * 0.14);
+    drawFishShape(x, f.x, f.y, fishScale, f.sp, f.x > 700, t * 9, state.surgePhase);
     x.strokeStyle = "#ffffff"; x.lineWidth = 3;
     x.beginPath();
     x.moveTo(b.x, by);
-    x.lineTo(f.x + 118 * (f.x > 700 ? -1 : 1), f.y - 14);
+    x.lineTo(f.x + 64 * fishScale * (f.x > 700 ? -1 : 1), f.y - 14);
     x.stroke();
     // name tag riding with the fish
-    const label = f.sp.name + " " + f.kg + "kg";
+    const label = (f.sp.rar >= 5 ? "👑 " : f.sp.rar >= 4 ? "★ " : "") + f.sp.name + " " + f.kg + "kg";
     x.font = "900 24px system-ui";
     const w = x.measureText(label).width + 34;
     x.fillStyle = "#160d30d9";
-    roundRectPath(x, f.x - w / 2, f.y - 118, w, 40, 20); x.fill();
+    roundRectPath(x, f.x - w / 2, f.y - 52 * fishScale - 34, w, 40, 20); x.fill();
     x.fillStyle = "#ffd166";
     x.textAlign = "center";
-    x.fillText(label, f.x, f.y - 90);
+    x.fillText(label, f.x, f.y - 52 * fishScale - 6);
     x.textAlign = "left";
   }
 }
@@ -458,9 +588,9 @@ function drawParticles(x, state, t) {
     x.font = "900 52px Georgia";
     x.textAlign = "center";
     x.strokeStyle = "#7b1e4d"; x.lineWidth = 10;
-    x.strokeText(state.banner.text, W / 2, 168);
+    x.strokeText(state.banner.text, W / 2, 196);
     x.fillStyle = "#ffd166";
-    x.fillText(state.banner.text, W / 2, 168);
+    x.fillText(state.banner.text, W / 2, 196);
     x.restore();
     x.textAlign = "left";
   }

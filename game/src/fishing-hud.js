@@ -8,6 +8,8 @@ import { nightPhaseForEnergy } from "./time-weather.js";
 import { spotForX, depthAtX } from "./fishing-spot.js";
 import { RARITY_NAMES, rarityStars } from "./species-data.js";
 import { tensionPercent, judgeLineState } from "./tension-controller.js";
+import { baitById, baitAdvice, orderLabel, marketLabel } from "./bait-and-orders.js";
+import { surgeAdvice } from "./fish-surge-telegraph.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -27,7 +29,21 @@ export function renderWeatherCard(state) {
   combo.textContent = "🔥 PERFECT ×" + state.combo;
 }
 
-export function renderBottomHud(state, onBuy) {
+// Tonight's shopping list, always on screen: three harbor orders, the
+// bait on the hook and whether this water suits it, and the market price.
+export function renderOrderStrip(state) {
+  const bait = baitById(state.baitId);
+  const focusX = state.bob ? state.bob.x : 470 + state.aim * 720;
+  const spot = spotForX(focusX);
+  const orders = state.orders.map((o) =>
+    `<span class="${o.done ? "done" : ""}">${o.who.split(" ")[0]} ${orderLabel(o)} → 🪙${o.reward}</span>`
+  ).join(" · ");
+  $("orderStrip").innerHTML =
+    `📋 ${orders}<br>` +
+    `<span style="font-size:16px;color:#ffd9e8">${bait.icon} ${bait.name} in ${spot.label}: ${baitAdvice(bait, spot.id)} · ${marketLabel(state.weather)}</span>`;
+}
+
+export function renderBottomHud(state, onBuy, onBait) {
   $("catchBig").innerHTML = `🎣 <b>${state.catches.length}</b> FISH`;
   $("worthBig").innerHTML = `🪙 <b>${state.coins}</b><small>today's catch worth 🪙${todaysWorthCoins(state.catches)}</small>`;
   const last = state.catches[state.catches.length - 1];
@@ -43,6 +59,10 @@ export function renderBottomHud(state, onBuy) {
       `${g.icon} ${g.name} <b>Lv${lv}</b><small>${maxed ? "MAX" : "🪙" + cost}</small></button>`;
   }).join("");
   document.querySelectorAll("[data-buy]").forEach((b) => (b.onclick = () => onBuy(b.dataset.buy)));
+  const bait = baitById(state.baitId);
+  const baitBtn = $("baitBtn");
+  baitBtn.innerHTML = `${bait.icon} ${bait.name}<small>${bait.cost ? "🪙" + bait.cost + "/cast" : "free"} · B to switch</small>`;
+  baitBtn.onclick = onBait;
 }
 
 export function renderTensionBar(state, safeZoneTop) {
@@ -53,10 +73,12 @@ export function renderTensionBar(state, safeZoneTop) {
   }
   wrap.style.display = "block";
   const lineState = judgeLineState(state.tension, safeZoneTop);
-  const advice = lineState === "danger-ease-off" ? "⚠️ EASE OFF!" : lineState === "too-slack" ? "REEL IN!" : "HOLD… STEADY…";
+  const advice = state.surgePhase === "surge" || state.surgePhase === "warn"
+    ? surgeAdvice(state.surgePhase)
+    : lineState === "danger-ease-off" ? "⚠️ EASE OFF!" : lineState === "too-slack" ? "REEL IN!" : "HOLD… STEADY…";
   $("tensionLabel").innerHTML =
     `🎣 LINE TENSION <b>${tensionPercent(state.tension)}%</b> · ${advice}` +
-    `<small>reel progress ${Math.round(Math.max(0, state.fight) * 100)}%</small>`;
+    `<small>reel progress ${Math.round(Math.max(0, state.fight) * 100)}% · ease off through a surge and it drags the fish closer</small>`;
   $("tensionFill").style.width = Math.min(1, state.tension) * 100 + "%";
   $("tensionSafeMark").style.left = safeZoneTop * 100 + "%";
 }
@@ -94,7 +116,8 @@ export function renderDexOverlay(state) {
     `<div id="dexGrid">${state.speciesDexCells}</div>` +
     `<div id="badges">${badges}</div>` +
     `<p>✨ Harbor Wish: ${state.questDone ? "fulfilled ✅" : `catch ${HARBOR_WISH.targetFish} fish (${Math.min(HARBOR_WISH.targetFish, state.catches.length)}/${HARBOR_WISH.targetFish}) · reward 🪙${HARBOR_WISH.rewardCoins}`}</p>` +
-    `<p class="keys">Aim with mouse · hold &amp; release <b>SPACE / click</b> to cast · press the instant ❗ bites for a PERFECT hook · hold to reel, ease off in the red · <b>D</b> dex · <b>M</b> mute · <b>R</b> end day</p>`;
+    `<p>📋 Tonight's orders: ${state.orders.map((o) => `${o.who} wants ${orderLabel(o)} (🪙${o.reward})${o.done ? " ✅" : ""}`).join(" · ")}</p>` +
+    `<p class="keys">Aim with mouse · <b>B</b> switch bait (bait × spot × weather decides what bites) · hold &amp; release <b>SPACE / click</b> to cast · press the instant ❗ bites for a PERFECT hook · hold to reel, but when the fish flashes it is about to SURGE — ease off and let it spend itself · <b>D</b> dex · <b>M</b> mute · <b>R</b> end day</p>`;
 }
 
 export function setPrompt(text) {

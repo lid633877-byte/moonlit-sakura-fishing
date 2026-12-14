@@ -10,8 +10,13 @@ import { updateTension, reelProgressRate } from "./tension-controller.js";
 import { catchValueCoins, pickSpeciesForCast, todaysWorthCoins, HARBOR_WISH, perfectHookBonusCoins } from "./catch-progression.js";
 import { drawHarborScene, VIEW } from "./harbor-scene.js";
 import {
+  baitById, nextBait, baitLuckInSpot, harborOrdersForDay,
+  catchFulfilsOrder, marketMultiplierForWeather,
+} from "./bait-and-orders.js";
+import { surgePhaseAt, surgePullPerSecond, surgeReelRate } from "./fish-surge-telegraph.js";
+import {
   renderSpotCard, renderWeatherCard, renderBottomHud, renderTensionBar,
-  renderPowerMeter, showCatchCard, hideCatchCard, renderDexOverlay,
+  renderPowerMeter, renderOrderStrip, showCatchCard, hideCatchCard, renderDexOverlay,
   setPrompt, showToast,
 } from "./fishing-hud.js";
 
@@ -41,6 +46,10 @@ function freshState(isDemo) {
     combo: isDemo ? 2 : 0,
     bestCombo: isDemo ? 2 : 0,
     weather: weatherForDay(1),
+    baitId: isDemo ? "shrimp" : "petal",
+    orders: harborOrdersForDay(1),
+    surgePhase: "calm",
+    fightT: 0,
     banner: null,
     bursts: [],
     splashes: [],
@@ -67,8 +76,17 @@ function refreshHud() {
   refreshDexCells();
   renderSpotCard(S);
   renderWeatherCard(S);
-  renderBottomHud(S, buyGear);
+  renderOrderStrip(S);
+  renderBottomHud(S, buyGear, switchBait);
   renderDexOverlay(S);
+}
+
+function switchBait() {
+  const bait = nextBait(S.baitId);
+  S.baitId = bait.id;
+  sfx("coin");
+  showToast(`${bait.icon} ${bait.name} on the hook — ${bait.note}${bait.cost ? ` (🪙${bait.cost}/cast)` : " (free)"}`);
+  refreshHud();
 }
 
 function addCatch(species, kg) {
@@ -135,21 +153,31 @@ function castLine() {
   S.state = "waiting";
   S.energy--;
   S.t = 0;
+  let bait = baitById(S.baitId);
+  if (bait.cost > S.coins) {
+    showToast(`Not enough coins for ${bait.name} — Petal Dough it is 🌸`);
+    S.baitId = "petal";
+    bait = baitById(S.baitId);
+  } else if (bait.cost) {
+    S.coins -= bait.cost;
+  }
   const x = castLandingX(S.power, S.up.rod);
   S.bob = { x, y: VIEW.waterline + 16 };
-  S.waitFor = biteWaitSeconds(S.up.lure, S.weather);
+  S.waitFor = Math.max(0.9, biteWaitSeconds(S.up.lure, S.weather) - bait.biteSpeed);
   sfx("cast");
   setTimeout(() => sfx("splash"), 250);
   splash(S.bob.x, S.bob.y, 16);
   const spot = spotForX(x);
-  setPrompt(`Cast into ${spot.label} (${spot.depthM}m)… wait for ❗`);
+  setPrompt(`${bait.icon} ${bait.name} in ${spot.label} (${spot.depthM}m)… watch the shadow rise ❗`);
   refreshHud();
 }
 
 function hookFish() {
   const stats = gearStats(S.up);
   const spot = spotForX(S.bob.x);
-  const luck = S.power + stats.rarityLuck + S.weather.luck + spot.luck;
+  const bait = baitById(S.baitId);
+  const luck = S.power + stats.rarityLuck + S.weather.luck + spot.luck
+    + baitLuckInSpot(bait, spot.id);
   const species = pickSpeciesForCast(luck);
   const perfect = S.t < 0.38;
   if (perfect) {
@@ -160,18 +188,20 @@ function hookFish() {
   }
   S.fish = {
     sp: species,
-    kg: rollWeightKg(species),
+    kg: +(rollWeightKg(species) * (1 + bait.weightBonus)).toFixed(1),
     x: S.bob.x - 40,
     y: VIEW.waterline - 40,
     perfect,
   };
   S.state = "fight";
   S.fight = 0;
+  S.fightT = 0;
+  S.surgePhase = "calm";
   S.tension = 0.45;
   sfx("bite");
   setPrompt(perfect
-    ? `✨ Perfect hook! ${species.name} is fighting — hold to reel!`
-    : `${species.name} is on the line — hold to reel, ease off in the red!`);
+    ? `✨ Perfect hook! ${species.name} is fighting — reel, and ease off when it flashes!`
+    : `${species.name} is on the line — hold to reel, ease off when it flashes to surge!`);
   refreshHud();
 }
 
@@ -192,12 +222,21 @@ function landFish() {
     S.coins += HARBOR_WISH.rewardCoins;
     showToast("✨ Harbor wish fulfilled! +🪙" + HARBOR_WISH.rewardCoins);
   }
+  for (const order of S.orders) {
+    if (catchFulfilsOrder(order, fish.sp, fish.kg)) {
+      order.done = true;
+      S.coins += order.reward;
+      showToast(`📋 Order fulfilled! ${order.who} pays 🪙${order.reward}`);
+      burst(fish.x, fish.y - 60, 44, "#57e6c9");
+    }
+  }
   setPrompt(S.energy > 0 ? "Beautiful! Hold SPACE to cast again 🌸" : "🌙 Out of energy — sell your catch & end the day");
   refreshHud();
 }
 
 function loseFish(why) {
   S.combo = 0;
+  S.surgePhase = "calm";
   S.state = "idle";
   S.fish = null;
   S.bob = null;
@@ -218,11 +257,14 @@ function buyGear(id) {
 
 function sellTodaysCatch() {
   if (!S.catches.length) return showToast("Nothing to sell yet — catch something first");
-  const worth = todaysWorthCoins(S.catches);
+  const mult = marketMultiplierForWeather(S.weather);
+  const worth = Math.round(todaysWorthCoins(S.catches) * mult);
   S.coins += worth;
   S.catches = [];
   sfx("coin");
-  showToast(`Sold today's catch for 🪙 ${worth}!`);
+  showToast(mult > 1
+    ? `Sold at market ×${mult.toFixed(1)} for 🪙 ${worth}!`
+    : `Sold today's catch for 🪙 ${worth}!`);
   refreshHud();
 }
 
@@ -231,6 +273,7 @@ function endDayAndSleep() {
   showToast(`🌙 Day ${S.day} settled: ${S.catches.length} fish worth 🪙${worth}. A new dusk begins…`);
   S.day++;
   S.weather = weatherForDay(S.day);
+  S.orders = harborOrdersForDay(S.day);
   S.energy = 8;
   S.catches = [];
   S.questDone = false;
@@ -267,6 +310,7 @@ addEventListener("mouseup", releaseAction);
 addEventListener("keydown", (e) => {
   if (e.code === "Space" && !e.repeat) { e.preventDefault(); pressAction(); }
   if (e.key === "m" || e.key === "M") { S.muted = !S.muted; showToast(S.muted ? "🔇 Muted" : "🔊 Sound on"); }
+  if (e.key === "b" || e.key === "B") switchBait();
   if (e.key === "d" || e.key === "D") document.getElementById("dexOverlay").classList.toggle("open");
   if (e.key === "r" || e.key === "R") endDayAndSleep();
 });
@@ -292,11 +336,21 @@ function updateSession(dt, t) {
   if (S.state === "bite" && S.t > 1.15) loseFish("It slipped away…");
   if (S.state === "fight") {
     const stats = gearStats(S.up);
-    S.tension = updateTension(S.tension, holding, t, dt);
-    S.fight += reelProgressRate(S.tension, stats.safeZoneTop, stats.reelSpeed) * dt;
     const f = S.fish;
-    f.x += (560 - f.x) * dt * 0.2;
-    f.y = VIEW.waterline - 52 + Math.sin(t * 6.2) * 30;
+    S.fightT += dt;
+    const surge = surgePhaseAt(S.fightT, f.sp);
+    if (surge.phase !== S.surgePhase) {
+      S.surgePhase = surge.phase;
+      if (surge.phase === "warn") sfx("bite");
+      if (surge.phase === "surge") splash(f.x, VIEW.waterline + 12, 26);
+    }
+    const surgePull = surge.phase === "surge" ? surgePullPerSecond(f.sp, f.kg) : 0;
+    S.tension = updateTension(S.tension, holding, t, dt, surgePull);
+    S.fight += (reelProgressRate(S.tension, stats.safeZoneTop, stats.reelSpeed)
+      + surgeReelRate(surge.phase, holding)) * dt;
+    f.x += (560 - f.x) * dt * 0.2 + (surge.phase === "surge" ? dt * 130 : 0);
+    f.y = VIEW.waterline - 52 + Math.sin(t * 6.2) * 30
+      - (surge.phase === "surge" ? 26 : surge.phase === "warn" ? 10 : 0);
     if (Math.random() < 0.4) splash(f.x, VIEW.waterline + 14, 2);
     if (S.tension >= 1) loseFish("💥 The line snapped!");
     else if (S.fight >= 1) landFish();
@@ -320,7 +374,7 @@ function updateSession(dt, t) {
     if (S.state === "idle" && demoTimer > 1) { demoTimer = 0; pressAction(); }
     else if (S.state === "charging" && S.power > 0.72) releaseAction();
     else if (S.state === "bite") hookFish();
-    else if (S.state === "fight") holding = S.tension < 0.68;
+    else if (S.state === "fight") holding = S.surgePhase !== "surge" && S.tension < 0.68;
   }
 }
 
@@ -340,4 +394,4 @@ if (demo) setPrompt("🌸 Attract mode — watch her fish! Press SPACE to take o
 requestAnimationFrame(frame);
 
 // hooks for the screenshot rig and playtest (same objects the game uses)
-window.__game = { S, SPECIES, landFish, hookFish, refreshHud, setPrompt, hideCatchCard };
+window.__game = { S, SPECIES, landFish, hookFish, refreshHud, setPrompt, hideCatchCard, switchBait };

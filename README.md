@@ -14,11 +14,24 @@ harbor girl fishes on her own.
 - Aim with the mouse across three labelled depth zones — **Shallows 6m**,
   **Deep Water 18m**, **The Abyss 34m**; deeper water holds rarer fish.
   **Hold and release SPACE / mouse** to cast (power meter).
+- Choose your bait (**B**): 🌸 Petal Dough (free, shallows bite fast),
+  🦐 Lantern Shrimp (🪙12/cast, deep-water rares), ⭐ Star Mochi
+  (🪙30/cast, wakes abyss legends). Bait × spot × weather decides what
+  bites, and the order strip tells you if this water suits this bait.
+- Three **harbor orders** a night — the chef wants a named species, the
+  collector a rarity, the festival a heavy one — pay on top of the fish's
+  price, so a common fish can be tonight's right fish. The market price
+  of the day's catch moves with the weather (star shower ×1.3).
 - Press again the instant the **❗** bite appears — within a blink for a
   **PERFECT hook**: combo counter, banner, burst of petals and a coin bonus
   that grows with your streak (a lost fish breaks the combo).
 - During the fight, hold to reel and ease off to keep line tension out of
   the red; the big tension bar tells you the percentage and what to do.
+  Every fish runs a rhythm you must read: it flashes gold as it gathers,
+  then **surges** — reel through a surge and the line takes its whole
+  weight, ease off and the surge drags it closer. Bigger, rarer fish
+  surge harder and sooner. While you wait, its shadow rises under the
+  bobber and the bite ring shows the perfect-hook window.
 - Every catch is counted in the bottom log bar with species, weight and
   coin value; the day's worth is always on screen.
 - Sell the day's catch; buy rod / lure / silk-line upgrades in the shop bar.
@@ -34,7 +47,7 @@ sakura petals, fireflies, a cat companion and day settlement — all drawn
 and coded from scratch. The water owns the frame: big fish, big numbers,
 no sidebar.
 
-Keyboard: SPACE cast/hook/reel · D dex · M mute · R end day.
+Keyboard: SPACE cast/hook/reel · B bait · D dex · M mute · R end day.
 
 ## Layout
 - `game/index.html` — page shell and big-number HUD styling
@@ -47,6 +60,8 @@ Keyboard: SPACE cast/hook/reel · D dex · M mute · R end day.
 - `game/src/equipment-loadout.js` — rod / lure / silk-line shop gear
 - `game/src/tension-controller.js` — line tension and reel judgement
 - `game/src/catch-progression.js` — catch value, species luck, harbor wish, badges
+- `game/src/bait-and-orders.js` — three baits, three nightly harbor orders, weather market prices
+- `game/src/fish-surge-telegraph.js` — the fight's rhythm: calm, gold flash, surge
 - `main.ts` — Node 22 entry program: copies `game/` + `screenshots/` to `/output` (or `MAKEFUN_OUTPUT_DIR`) and writes `dossier.json` via the vendored kit library
 - `vendor/makefun-game.ts` — official make.fun kit library, copied unchanged
 - `screenshots/` — 4 real renders of the game, 1280×720 JPEG (first by name is the cover)

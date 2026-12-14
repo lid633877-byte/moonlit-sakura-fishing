@@ -12,6 +12,9 @@ canvas{width:100%;height:100%;display:block}
 .topCard small{display:block;font-size:16px;font-weight:700;color:#ffd9e8;margin-top:2px}
 #spotCard{left:16px}
 #weatherCard{right:16px;text-align:right}
+#orderStrip{position:absolute;top:92px;left:50%;transform:translateX(-50%);background:#1d1238d9;border:1px solid #ffd16688;
+  border-radius:999px;padding:7px 22px;font-size:18px;font-weight:800;white-space:nowrap;pointer-events:none;box-shadow:0 8px 28px #0008}
+#orderStrip .done{color:#57e6c9;text-decoration:line-through}
 #comboPill{position:absolute;top:104px;right:16px;background:#7b1e4de6;border:2px solid #ffd166;border-radius:999px;
   padding:7px 18px;font-size:21px;font-weight:900;color:#ffd166;display:none;pointer-events:none}
 #titleTag{position:absolute;top:16px;left:50%;transform:translateX(-50%);font-family:Georgia,serif;font-size:30px;
@@ -19,8 +22,8 @@ canvas{width:100%;height:100%;display:block}
 #titleTag small{display:block;text-align:center;font-family:system-ui;font-size:14px;letter-spacing:6px;color:#ffd9e8}
 #prompt{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);background:#1d1238e6;border:1px solid #ffb7d5aa;
   padding:10px 26px;border-radius:16px;font-size:21px;font-weight:800;box-shadow:0 10px 40px #0008;white-space:nowrap;pointer-events:none}
-#tensionWrap,#powerWrap{position:absolute;left:50%;bottom:182px;transform:translateX(-50%);width:680px;display:none;
-  background:#160d30e0;border:1px solid #ffffff55;border-radius:18px;padding:10px 20px 14px;pointer-events:none}
+#tensionWrap,#powerWrap{position:absolute;left:50%;bottom:170px;transform:translateX(-50%);width:600px;display:none;
+  background:#160d30e0;border:1px solid #ffffff55;border-radius:18px;padding:8px 18px 11px;pointer-events:none}
 #tensionLabel,#powerLabel{font-size:24px;font-weight:900;text-align:center}
 #tensionLabel small,#powerLabel small{display:block;font-size:16px;color:#bfe3ff;font-weight:700}
 .barTrack{position:relative;height:26px;background:#3a2a5e;border:2px solid #fff;border-radius:999px;overflow:hidden;margin-top:7px}
@@ -70,6 +73,7 @@ canvas{width:100%;height:100%;display:block}
 <div id="titleTag">Moonlit Sakura Fishing<small>樱 月 渔 港</small></div>
 <div class="topCard" id="spotCard"></div>
 <div class="topCard" id="weatherCard"></div>
+<div id="orderStrip"></div>
 <div id="comboPill"></div>
 <div id="catchCard"></div>
 <div id="tensionWrap"><div id="tensionLabel"></div>
@@ -84,6 +88,7 @@ canvas{width:100%;height:100%;display:block}
   <div class="hudBlock" id="worthBig"></div>
   <div class="hudBlock" id="logBig"></div>
   <div id="shopBig"></div>
+  <button class="gearBtn" id="baitBtn" title="Switch bait (B key) — bait × spot × weather decides what bites"></button>
   <button class="hudBtn" id="sellBtn">💰 Sell<br>catch</button>
   <button class="hudBtn ghost" id="dexBtn">📖 Dex</button>
   <button class="hudBtn ghost" id="sleepBtn">🌙 End<br>day</button>
